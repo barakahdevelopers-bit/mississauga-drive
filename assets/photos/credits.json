@@ -1,0 +1,44 @@
+[
+ {
+  "file": "skyline.jpg",
+  "label": "Mississauga skyline",
+  "author": "K2HWY",
+  "license": "CC BY 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Skyline_of_Mississauga,_Ontario.jpg"
+ },
+ {
+  "file": "absolute.jpg",
+  "label": "Absolute World towers",
+  "author": "NoonIcarus",
+  "license": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Absolute_World_Towers_01.JPG"
+ },
+ {
+  "file": "clocktower.jpg",
+  "label": "Civic Centre clock tower",
+  "author": "Ian Muttoo from Mississauga, Canada",
+  "license": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Clock_Tower_(2419934276).jpg"
+ },
+ {
+  "file": "lighthouse.jpg",
+  "label": "Port Credit Lighthouse",
+  "author": "Canmenwalker",
+  "license": "CC BY 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Port_Credit_Lighthouse_2021.jpg"
+ },
+ {
+  "file": "celebration.jpg",
+  "label": "Celebration Square",
+  "author": "Canmenwalker",
+  "license": "CC BY 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Mississauga_Celebration_Square_2021.jpg"
+ },
+ {
+  "file": "squareone.jpg",
+  "label": "Square One",
+  "author": "Janusz Sobolewski",
+  "license": "CC BY 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Square_One,_Mississauga.jpg"
+ }
+]
