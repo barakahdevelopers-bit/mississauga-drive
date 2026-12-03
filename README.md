@@ -4,7 +4,7 @@ An open-world driving game for the browser (Three.js), set in a stylized Mississ
 Play: https://barakahdevelopers-bit.github.io/mississauga-drive/
 
 Controls: W/S gas and brake, A/D steer, Space handbrake/drift, Shift nitro, E take a nearby car,
-F get out/in, B enter shops, Tab map, H fly the Aerodyne car, V rain, N snow, Y natural look, G cinematic mode.
+F get out/in, B enter shops, Tab map, H fly the Aerodyne car, V rain, N snow, Y natural look, G cinematic mode, L start/cancel a 2-lap race vs AI, J online room (host or join with a 4-letter code).
 Works with a PlayStation controller and on phones (landscape, touch controls).
 
 ## Credits and licences

@@ -1248,6 +1248,23 @@ for(let i=-NB;i<=NB;i++)for(let j=-NB;j<=NB;j++){
     box('solid',1.1,3.2,6,M(x,6,hz+5.5),'#1f6b3a');
   }
 }
+/* Hwy 403 exit/entry ramps: curved asphalt strips peeling off the highway onto the cross streets at x=±200 */
+{
+  const hz=-(NU+.5)*P,bez=(a,b,c,d,t)=>{const u=1-t;return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d};
+  for(const xr of[-200,200])for(const side of[-1,1]){
+    const x0=xr-side*80,P0=[x0,hz+5.5],P1=[xr-side*35,hz+5.5],P2=[xr-side*4,hz+16],P3=[xr-side*4,hz+62];
+    let px=P0[0],pz=P0[1];
+    for(let s=1;s<=14;s++){
+      const t=s/14,x=bez(P0[0],P1[0],P2[0],P3[0],t),z=bez(P0[1],P1[1],P2[1],P3[1],t),ang=Math.atan2(-(z-pz),x-px),len=Math.hypot(x-px,z-pz);
+      const mx=(x+px)/2,mz=(z+pz)/2;
+      box('solid',len+.6,.2,7.4,M(mx,.42,mz,ang),'#3a3c40');
+      box('solid',len+.4,.06,.18,M(mx,.55,mz,ang),'#e8e8e8');
+      for(const e of[-1,1])box('solid',len+.4,.7,.25,M(mx+Math.sin(ang)*e*3.9,.75,mz+Math.cos(ang)*e*3.9,ang),'#b7b9bd');
+      px=x;pz=z;
+    }
+    box('solid',.5,3.4,6,M(xr-side*40,5.2,hz+13),'#1f6b3a');
+  }
+}
 /* alley asphalt + puddles */
 {
   const cm=new THREE.Mesh(mergeGeometries(concreteGeos),concreteMat);cm.receiveShadow=true;scene.add(cm);
@@ -2635,6 +2652,169 @@ function cleanupCars(){
 }
 window.__game=Object.assign(window.__game||{},{police:{wanted,addHeat,crime}});
 
+/* ───────────────────────── racing: AI racers + online rooms (PeerJS relay) ───────────────────────── */
+const RACE={on:false,count:0,t:0,laps:2,passed:0,finT:null,racers:[],endT:0,pos:1};
+const RA=2.5*P;
+const CIRCUIT=[[RA,-RA],[RA,0],[RA,RA],[0,RA],[-RA,RA],[-RA,0],[-RA,-RA],[-30,-RA]],NW=CIRCUIT.length;
+const raceHud=document.createElement('div');raceHud.className='hud';
+raceHud.style.cssText='top:62px;left:50%;transform:translateX(-50%);font:800 20px system-ui;color:#fff;letter-spacing:1px;display:none;background:rgba(0,0,0,.35);padding:6px 16px;border-radius:10px;z-index:5';
+document.body.appendChild(raceHud);
+const ordinal=n=>n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:Math.min(n%10,4)%4]||'th');
+const raceScore=(passed,x,z,fin,finT)=>{
+  if(fin)return 1e9-(finT||0);
+  const w=CIRCUIT[passed%NW];return passed*10000-Math.hypot(w[0]-x,w[1]-z);
+};
+function raceOthers(){ // every other racer visible to me: AI + online players
+  const o=RACE.racers.filter(c=>!c.dead).map(c=>({s:raceScore(c.passed,c.x,c.z,c.fin,c.finT)}));
+  for(const r of NET.remote.values())o.push({s:raceScore(r.passed||0,r.c.x,r.c.z,r.fin,r.finT)});
+  return o;
+}
+function raceStart(fromHost){
+  const pc=playerRef.c;
+  if(onFoot){toast('Get in a car first (E)');return}
+  if(NET.role==='client'&&!fromHost){toast('Only the room host can start the race');return}
+  RACE.on=true;RACE.count=3.99;RACE.t=0;RACE.passed=0;RACE.finT=null;RACE.endT=0;RACE.pos=1;
+  for(const c of RACE.racers)c.dead=true;RACE.racers=[];
+  pc.x=-60;pc.z=-RA-3.5;pc.phi=0;pc.spd=0;pc.slip=0;
+  const nAI=NET.role==='client'?0:Math.max(0,5-NET.conns.length);
+  const models=['super','hyper','track','roadster','muscle','gullwing','super','track'];
+  for(let i=0;i<nAI;i++){
+    const row=1+Math.floor((i+1)/2),side=(i+1)%2?3.5:-3.5,m=models[i%models.length];
+    const c=spawnCar(colorFor(m),'racer',-60-row*11,-RA+side,0,m);
+    c.idx=0;c.passed=0;c.skill=.8+rng()*.14;c.off=R(-3,3);c.aiId='ai'+i;c.fin=false;c.y=.05;RACE.racers.push(c);
+  }
+  if(NET.role==='host')for(const k of NET.conns)try{k.send({t:'race'})}catch(e){}
+  raceHud.style.display='block';
+  toast('Race: '+RACE.laps+' laps · get ready!');
+}
+function raceStop(){
+  RACE.on=false;for(const c of RACE.racers)c.dead=true;RACE.racers=[];raceHud.style.display='none';
+}
+function updateRacer(c,dt){
+  if(c.dead)return;
+  if(!RACE.on||RACE.count>0){c.spd*=.8;placeCar(c);return}
+  const total=RACE.laps*NW;
+  if(c.fin){c.spd*=Math.max(0,1-dt*1.5);c.x+=Math.cos(c.phi)*c.spd*dt;c.z+=-Math.sin(c.phi)*c.spd*dt;placeCar(c);return}
+  const w=CIRCUIT[c.passed%NW],T={x:w[0]+c.off,z:w[1]+c.off*.7};
+  const dist=Math.hypot(T.x-c.x,T.z-c.z);
+  if(dist<20){c.passed++;if(c.passed>=total){c.fin=true;c.finT=RACE.t;return}}
+  let top=Math.min(c.st.maxF*c.skill,60);
+  if((c.passed%NW)%2===0&&dist<120)top=Math.min(top,9+dist*.22); // brake into the four corners
+  c.stuckN=0; // racers never give up
+  // recovery: if no progress toward the waypoint for 3.5 s, put the car back on the road leg
+  if(c.bestD===undefined||c.bestI!==c.passed){c.bestD=dist;c.bestI=c.passed;c.noProg=0}
+  if(dist<c.bestD-4){c.bestD=dist;c.noProg=0}else{c.noProg+=dt;if(c.noProg>3.5){
+    const pv=CIRCUIT[(c.passed+NW-1)%NW],ux=w[0]-pv[0],uz=w[1]-pv[1],L=Math.hypot(ux,uz)||1;
+    c.x=pv[0]+ux/L*26;c.z=pv[1]+uz/L*26;c.phi=Math.atan2(-uz,ux);c.spd=12;c.reverseT=0;c.noProg=0;c.bestD=Math.hypot(w[0]-c.x,w[1]-c.z);
+  }}
+  directStep(c,dt,T,top,dist);
+  placeCar(c);
+}
+function raceTick(dt){
+  if(!RACE.on){return}
+  const pc=playerRef.c;
+  if(RACE.count>0){
+    RACE.count-=dt;if(!onFoot){pc.spd=0;pc.x=pc.x;}
+    const n=Math.ceil(RACE.count);
+    if(RACE.count<=0){toast('GO!');}else if(n!==RACE._n){RACE._n=n;toast(String(n))}
+    return;
+  }
+  RACE.t+=dt;
+  const total=RACE.laps*NW;
+  if(RACE.finT===null){
+    const w=CIRCUIT[RACE.passed%NW];
+    if(Math.hypot(w[0]-pc.x,w[1]-pc.z)<22){RACE.passed++;if(RACE.passed>=total){
+      RACE.finT=RACE.t;
+      const me=raceScore(RACE.passed,pc.x,pc.z,true,RACE.finT),pos=1+raceOthers().filter(o=>o.s>me).length;
+      RACE.pos=pos;const prize=[5000,3000,2000,1000,500,0][Math.min(pos-1,5)];
+      SAVE.cash+=prize;saveGame();toast('Finished '+ordinal(pos)+(prize?' · +$'+prize:''));RACE.endT=6;
+    }}
+  }
+  if(RACE.finT!==null){RACE.endT-=dt;if(RACE.endT<=0){raceStop();return}}
+  else{
+    const me=raceScore(RACE.passed,pc.x,pc.z,false),others=raceOthers();
+    RACE.pos=1+others.filter(o=>o.s>me).length;
+    const lap=Math.min(RACE.laps,Math.floor(RACE.passed/NW)+1);
+    raceHud.textContent='LAP '+lap+'/'+RACE.laps+'  ·  '+ordinal(RACE.pos)+' of '+(others.length+1)+'  ·  '+RACE.t.toFixed(1)+'s';
+  }
+}
+
+/* online: host-authoritative star topology over PeerJS (free public relay for signalling) */
+const NET={peer:null,role:null,conns:[],hostConn:null,remote:new Map(),states:new Map(),tx:0,code:''};
+function loadPeerJS(){return new Promise((ok,no)=>{if(window.Peer)return ok();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';s.onload=ok;s.onerror=()=>no(new Error('PeerJS failed to load'));document.head.appendChild(s)})}
+const myState=()=>{const c=playerRef.c;return{x:c.x,z:c.z,phi:c.phi,spd:c.spd,model:c.model,color:typeof c.color==='string'?c.color:'#e5262f',passed:RACE.on?RACE.passed:0,fin:RACE.finT!==null,finT:RACE.finT}};
+function applyList(list,selfId){
+  const now=performance.now();
+  for(const s of list){
+    if(s.id===selfId)continue;
+    let r=NET.remote.get(s.id);
+    if(!r){const c=spawnCar(s.color,'remote',s.x,s.z,s.phi,MODELS[s.model]?s.model:'super');c.y=.05;r={c};NET.remote.set(s.id,r)}
+    Object.assign(r,{tx:s.x,tz:s.z,tphi:s.phi,passed:s.passed,fin:s.fin,finT:s.finT,seen:now});r.c.spd=s.spd;
+  }
+}
+function netTick(dt){
+  if(!NET.role)return;
+  const now=performance.now();
+  for(const [id,r] of NET.remote){
+    if(now-r.seen>3500){r.c.dead=true;NET.remote.delete(id);continue}
+    const k=Math.min(1,dt*10),c=r.c;
+    c.x+=(r.tx-c.x)*k;c.z+=(r.tz-c.z)*k;c.phi+=angDiff(r.tphi,c.phi)*k;placeCar(c);
+  }
+  NET.tx-=dt;if(NET.tx>0)return;NET.tx=1/15;
+  if(NET.role==='client'&&NET.hostConn&&NET.hostConn.open)NET.hostConn.send({t:'p',s:myState()});
+  else if(NET.role==='host'){
+    const list=[{id:'host',...myState()}];
+    for(const [id,s] of NET.states)if(now-s.seen<3500)list.push({id,...s});
+    for(const c of RACE.racers)if(!c.dead)list.push({id:c.aiId,x:c.x,z:c.z,phi:c.phi,spd:c.spd,model:c.model,color:typeof c.color==='string'?c.color:'#ff6a00',passed:c.passed,fin:c.fin,finT:c.finT});
+    for(const k of NET.conns)if(k.open)try{k.send({t:'s',list})}catch(e){}
+  }
+}
+function hostRoom(){
+  loadPeerJS().then(()=>{
+    const code=Math.random().toString(36).slice(2,6).toUpperCase();
+    const p=new Peer('msd-'+code);NET.peer=p;
+    p.on('open',()=>{NET.role='host';NET.code=code;netUI('Room code: '+code+'  — share it, then press L to start the race')});
+    p.on('error',e=>{netUI('Network error: '+e.type);if(e.type==='unavailable-id')hostRoom()});
+    p.on('connection',k=>{
+      k.on('open',()=>{NET.conns.push(k);toast('A player joined ('+NET.conns.length+')')});
+      k.on('data',m=>{if(m.t==='p')NET.states.set(k.peer,{...m.s,seen:performance.now()})});
+      k.on('close',()=>{NET.conns=NET.conns.filter(x=>x!==k);NET.states.delete(k.peer);const r=NET.remote.get(k.peer);if(r){r.c.dead=true;NET.remote.delete(k.peer)}});
+    });
+  }).catch(e=>netUI(String(e.message||e)));
+}
+function joinRoom(code){
+  code=(code||'').trim().toUpperCase();if(!code)return;
+  loadPeerJS().then(()=>{
+    const p=new Peer();NET.peer=p;
+    p.on('open',id=>{
+      const k=p.connect('msd-'+code,{reliable:false});NET.hostConn=k;
+      k.on('open',()=>{NET.role='client';netUI('Connected to room '+code+'. The host starts the race (L).')});
+      k.on('data',m=>{if(m.t==='s')applyList(m.list,id);else if(m.t==='race')raceStart(true)});
+      k.on('close',()=>{netLeave();toast('Left the room')});
+    });
+    p.on('error',e=>netUI('Could not join: '+e.type));
+  }).catch(e=>netUI(String(e.message||e)));
+}
+function netLeave(){
+  try{NET.peer&&NET.peer.destroy()}catch(e){}
+  NET.peer=null;NET.role=null;NET.conns=[];NET.hostConn=null;NET.states.clear();
+  for(const r of NET.remote.values())r.c.dead=true;NET.remote.clear();
+}
+const netBox=document.createElement('div');
+netBox.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(12,14,22,.94);color:#fff;font:600 15px system-ui;padding:20px 24px;border-radius:14px;z-index:50;display:none;min-width:300px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)';
+netBox.innerHTML='<div style="font:800 20px system-ui;margin-bottom:10px">Online race</div><div id="netMsg" style="margin-bottom:12px;opacity:.85">Race friends in a shared room. Up to 6 drivers; AI fills empty grid slots.</div><div style="display:flex;gap:8px;justify-content:center;margin-bottom:10px"><button id="netHost">Host room</button><input id="netCode" placeholder="CODE" maxlength="4" style="width:70px;text-transform:uppercase;text-align:center"><button id="netJoin">Join</button></div><div><button id="netLeave">Leave room</button> <button id="netClose">Close</button></div>';
+document.body.appendChild(netBox);
+for(const b of netBox.querySelectorAll('button'))b.style.cssText='padding:8px 14px;border-radius:8px;border:0;font-weight:700;cursor:pointer';
+netBox.addEventListener('keydown',e=>e.stopPropagation());netBox.addEventListener('keyup',e=>e.stopPropagation());
+netBox.querySelector('#netHost').onclick=hostRoom;
+netBox.querySelector('#netJoin').onclick=()=>joinRoom(netBox.querySelector('#netCode').value);
+netBox.querySelector('#netLeave').onclick=()=>{netLeave();netUI('Left the room.')};
+netBox.querySelector('#netClose').onclick=()=>{netBox.style.display='none'};
+function netUI(t){netBox.querySelector('#netMsg').textContent=t;netBox.style.display='block'}
+function netMenu(){document.exitPointerLock&&document.exitPointerLock();netBox.style.display=netBox.style.display==='block'?'none':'block'}
+function raceKey(){if(RACE.on){raceStop();toast('Race cancelled');return}raceStart(false)}
+Object.assign(window.__game,{RACE,NET,raceStart,CIRCUIT,updateRacer,raceTick});
+
 /* ───────────────────────── effects: particles, nitro, drifting, skid marks, rain ───────────────────────── */
 const nitro={v:100,on:false,prev:false};
 class PS{
@@ -2864,6 +3044,8 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyC')camMode=(camMode+1)%2;
   if(e.code==='KeyT'){const p=[7.3,12,18.0,21.6,3];const nx=p.find(v=>v>hour+.2)??p[0];hour=nx;}
   if(e.code==='KeyR')respawn();
+  if(e.code==='KeyL')raceKey();
+  if(e.code==='KeyJ')netMenu();
   if(e.code==='KeyM'){muted=!muted}
   if(e.code==='KeyQ'){bloomOn=!bloomOn;toast(bloomOn?'Bloom on':'Bloom off')}
   if(e.code==='KeyP'){timeFrozen=!timeFrozen;toast(timeFrozen?'Time frozen':'Time flowing')}
@@ -3196,7 +3378,9 @@ function frame(){
     if(c===car&&!onFoot)continue;
     if(c.type==='traffic')updateTraffic(c,dt);
     else if(c.type==='chase'||c.type==='responder'||c.type==='leave')updateChase(c,dt);
+    else if(c.type==='racer')updateRacer(c,dt);
   }
+  raceTick(dt);netTick(dt);
   placeCar(car);
   updateDoors(dt,pc);updateFlyCars(dt);policeTick(dt,pc);updateHeli(dt,pc);updateStrips(dt,pc);updateDogs(dt,pc);updateWantedHUD();cleanupCars();updateRain(dt);
   updePedsGuard(dt,pc);
