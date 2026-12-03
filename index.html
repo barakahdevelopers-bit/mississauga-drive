@@ -1166,7 +1166,7 @@ for(let i=-NB;i<=NB;i++)for(let j=-NB;j<=NB;j++){
   else if(ring<=1){
     for(const sx of[-1,1])for(const sz of[-1,1]){
       const big=(i===0&&j===0);
-      const h=big?R(100,175):R(38,95),w=R(21,25),d=R(21,25),mt=pick(towerMats.slice(0,4));
+      const h=big?R(100,175):R(60,140),w=R(21,25),d=R(21,25),mt=rng()<.3?towerMats[3]:pick(towerMats.slice(0,3)); // taller downtown highrises, some warm "proposed" tones
       const tx=cx+sx*15.5,tz=cz+sz*15.5;
       if(h>55){const th=h*R(.18,.28);tower(tx,tz,w,h,d,mt,.3,true,false);tower(tx,tz,w*.7,th,d*.7,mt,h+.3,false,true)}
       else tower(tx,tz,w,h,d,mt);
@@ -1208,6 +1208,19 @@ for(let i=-NB;i<=NB;i++)for(let j=-NB;j<=NB;j++){
   }
 }
 
+/* Highway 403 along the north edge of the city: median barrier, edge rails, sign gantries */
+{
+  const hz=-(NU+.5)*P,L=EXT*2-20;
+  box('solid',L,1.1,1.2,M(0,.8,hz),'#9a9a96');            // median
+  for(const s of[-1,1])box('solid',L,.9,.35,M(0,.75,hz+s*8.6),'#b7b9bd'); // guard rails
+  for(let x=-EXT+60;x<EXT-60;x+=160){
+    if(Math.abs((((x+EXT)/P)%1)-.5)<.15)continue; // keep clear of cross streets
+    for(const s of[-1,1]){put('solid',new THREE.CylinderGeometry(.35,.35,7.5,8),M(x,4,hz+s*9.4),'#6b6e73');addCol(x,hz+s*9.4,.5,.5,false)}
+    box('solid',1,.8,19.6,M(x,7.8,hz),'#6b6e73');
+    box('solid',1.1,3.2,11,M(x,6,hz-4.5),'#1f6b3a');box('solid',1.12,2.4,9.6,M(x,6,hz-4.5),'#2a8a4c');
+    box('solid',1.1,3.2,6,M(x,6,hz+5.5),'#1f6b3a');
+  }
+}
 /* alley asphalt + puddles */
 {
   const cm=new THREE.Mesh(mergeGeometries(concreteGeos),concreteMat);cm.receiveShadow=true;scene.add(cm);
@@ -3314,7 +3327,7 @@ let mapOpen=false,waypoint=null;
 const wpBeam=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,260,16,1,true),new THREE.MeshBasicMaterial({color:new THREE.Color(0xff3d8b).multiplyScalar(2),transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
 wpBeam.visible=false;scene.add(wpBeam);
 const MAP_LABELS=[['CITY CENTRE',0,75],['PORT CREDIT',-190,-190],['STREETSVILLE',-330,-330],['ERIN MILLS',330,330],['LAKEVIEW DOCKS',545,0],['CREDIT VALLEY',-545,0],['CELEBRATION PARK',0,-545],['MEADOWVALE',0,545],['LAKE ONTARIO',EXT+260,0],
-  ['Civic Centre',80,-30],['Twist Towers',0,-38],['Lighthouse',EXT+128,-30],['Start',44.5,-120]];
+  ['Civic Centre',80,-30],['Twist Towers',0,-38],['Hwy 403',0,-(NU+.5)*P],['Lighthouse',EXT+128,-30],['Start',44.5,-120]];
 const MAP_DOTS=[[80,0],[0,0],[EXT+128,0],[44.5,-120]];
 function sizeBigMap(){const s=Math.floor(Math.min(innerWidth*.94,(innerHeight-80)*.98)),r=Math.min(devicePixelRatio,2);bm.style.width=bm.style.height=s+'px';bm.width=bm.height=Math.floor(s*r)}
 function toggleMap(){
