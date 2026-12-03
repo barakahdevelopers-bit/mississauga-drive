@@ -670,6 +670,30 @@ function mallBlock(cx,cz){
   for(let r=0;r<4;r++)box('solid',3,1.7,.15,M(mx-16+(r%2)*5,1.3,mz-1+Math.floor(r/2)*5),pick(['#d94a4a','#2f6fd6','#2fb58a','#f0b429','#9a4bd6']));
   box('solid',7,1.1,1.4,M(mx,1.0,mz-11),'#2f343c');box('neon',7,.12,.12,M(mx,1.65,mz-11),new THREE.Color('#4dd2ff').multiplyScalar(1.7));addCol(mx,mz-11,3.5,.8,true,2);
 }
+/* Square One wing: huge low mall mass + anchor stores + parking lot, spilling into the block west of the mall */
+function mallWing(cx,cz){
+  box('solid',62,.1,62,M(cx,.35,cz),'#6e7076'); // asphalt lot
+  for(let r=0;r<2;r++)for(let k=-12;k<=12;k++){ // parking bay lines
+    if(r===1&&k>-2&&k<2)continue;
+    box('solid',.15,.05,5,M(cx-19+r*12+0,.42,cz+k*2.2),'#e8e8e8');
+  }
+  box('solid',52,12,36,M(cx+4,6.3,cz-12),'#a9a69e');box('solid',52.6,.8,36.6,M(cx+4,12.7,cz-12),'#5a5e68');addCol(cx+4,cz-12,26,18,true,13);
+  box('solid',30,16,22,M(cx-12,8.3,cz+8),'#9c9a94');box('solid',30.6,.8,22.6,M(cx-12,16.7,cz+8),'#5a5e68');addCol(cx-12,cz+8,15,11,true,17);
+  box('solid',18,22,18,M(cx+18,11.3,cz+14),'#b8b4aa');box('solid',18.6,.8,18.6,M(cx+18,22.7,cz+14),'#5a5e68');addCol(cx+18,cz+14,9,9,true,23);
+  for(const [sx,sz,sw,ry,txt] of[[cx+4,cz+6.2,12,0,'SQUARE ONE'],[cx-12,cz+19.2,10,0,'THE BAY'],[cx+4,cz-30.2,9,Math.PI,'SEARS']])shopSign(sx,9,sz,ry,sw);
+  box('winLit',40,3.6,.2,M(cx+4,3.2,cz+6.2),'#ffd9a0');
+  for(const [lx,lz] of[[cx-26,cz-24],[cx+26,cz+28],[cx-26,cz+28],[cx+26,cz-28]]){put('solid',new THREE.CylinderGeometry(.12,.15,9,6),M(lx,4.8,lz),'#444');box('lamp',.9,.4,.9,M(lx,9.5,lz),'#ffe0a0')}
+}
+/* Hurontario highrise cluster: tight group of tall pink/glass towers on a shared podium */
+function hurontarioCluster(cx,cz){
+  box('solid',50,3.2,50,M(cx,1.9,cz),'#8b8e96');
+  const spots=[[-13,-13],[13,-13],[-13,13],[13,13],[0,0]];
+  spots.forEach(([sx,sz],n)=>{
+    const h=R(80,150),w=R(14,19),d=R(14,19),mt=n%2?towerMats[3]:towerMats[n===4?1:2];
+    tower(cx+sx,cz+sz,w,h,d,mt,3.5,true,true);
+  });
+  for(const s of[-1,1])for(const t of[-16,0,16]){tree(cx+t,cz+s*28,R(.9,1.2))}
+}
 function arcadeBlock(cx,cz){
   ARC.cx=cx;ARC.cz=cz;ARC.set=true;
   box('solid',62,.1,62,M(cx,.35,cz),'#cfcabd');
@@ -1178,6 +1202,7 @@ for(let i=-NB;i<=NB;i++)for(let j=-NB;j<=NB;j++){
   }else if(ring===2&&i===-2&&j===-2){arcadeBlock(cx,cz)
   }else if(ring===2&&i===2&&j===1){rinkBlock(cx,cz)
   }else if(ring===2&&i===-2&&j===1){pharmacyBlock(cx,cz)
+  }else if(ring===2&&Math.abs(i)<=1){hurontarioCluster(cx,cz)
   }else if(ring===2){
     for(const sx of[-1,1])for(const sz of[-1,1]){
       const tx=cx+sx*15.5,tz=cz+sz*15.5,w=R(20,24),h=R(14,30),d=R(20,24);
@@ -1187,6 +1212,8 @@ for(let i=-NB;i<=NB;i++)for(let j=-NB;j<=NB;j++){
       if(rng()<.5)graffiti(tx,2.6,tz+sz*(d/2+.07),sz>0?0:Math.PI,R(5,8),2.2);
       shopSign(tx+sx*(w/2+.14),3.3,tz+R(-4,4),sx>0?Math.PI/2:-Math.PI/2,R(5,7));
     }
+  }else if(ring>=3&&ring<=4&&i===0&&Math.abs(j)>=2){hurontarioCluster(cx,cz)
+  }else if(i===-3&&j===-1){mallWing(cx,cz)
   }else if(ring>NU){
     outerBlock(i,j,cx,cz);
   }else if(i>=4){
